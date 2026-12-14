@@ -1,10 +1,12 @@
 # ExploraMundos
 
-Juego de exploración en Java Swing. En una partida local, cada pulsación se aplica directamente al tablero.
+Juego de exploración en Java Swing. Cada pulsación se aplica directamente al tablero mientras se dibujan los sprites originales.
 
 ## Jugar
 
-Abre **Archivo → Cargar mapa**, elige un mundo dentro de `Mundos` (por ejemplo, `5x5`), y después abre **Archivo → Jugar**.
+Abre **Archivo → Jugar mundo aleatorio** para generar una partida de 9 × 7 con piedras, bombas y diamantes. Puedes alcanzar todos los diamantes caminando.
+
+Para jugar un nivel clásico, abre **Archivo → Administrador de Datos → Cargar mapa**, elige un mundo dentro de `Mundos` (por ejemplo, `5x5`), y después selecciona **Archivo → Jugar**.
 
 | Tecla | Acción |
 | --- | --- |

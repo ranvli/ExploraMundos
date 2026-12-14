@@ -10,11 +10,14 @@
  */
 package capaInterfaz;
 
+import MotorLogico.MundoAleatorio;
 import java.io.File;
 import java.io.IOException;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.JFileChooser;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 
 /**
@@ -37,6 +40,12 @@ final JFileChooser fc = new JFileChooser();
 
     public Principal() {
         initComponents();
+        JMenuItem mundoAleatorio = new JMenuItem("Jugar mundo aleatorio");
+        mundoAleatorio.addActionListener(evento -> {
+            MundoAleatorio mundo = new MundoAleatorio(ThreadLocalRandom.current());
+            abrePartida(new Juego_Server(mundo));
+        });
+        mVerManual.insert(mundoAleatorio, 1);
         File mundos = new File("Mundos");
         if (mundos.isDirectory()) {
             fc.setCurrentDirectory(mundos);
@@ -328,8 +337,10 @@ private void mCrearMapaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
 }//GEN-LAST:event_mCrearMapaActionPerformed
 
 private void mJugarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mJugarActionPerformed
+    abrePartida(new Juego_Server(null, mapaCagado));
+}//GEN-LAST:event_mJugarActionPerformed
 
-    Juego_Server juego = new Juego_Server(null, mapaCagado);
+private void abrePartida(Juego_Server juego) {
     if (juego.mMapa != null) {
         juego.setLocationRelativeTo(this);
         juego.setVisible(true);
@@ -337,7 +348,7 @@ private void mJugarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
         juego.dispose();
     }
 
-}//GEN-LAST:event_mJugarActionPerformed
+}
 
 private void mCargarDatosActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mCargarDatosActionPerformed
 

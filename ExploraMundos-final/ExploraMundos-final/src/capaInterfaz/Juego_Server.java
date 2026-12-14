@@ -12,12 +12,15 @@
 package capaInterfaz;
 
 
+import MotorLogico.MundoAleatorio;
 import MotorLogico.serverConns;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.GridLayout;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
@@ -88,6 +91,8 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
     private JLabel estadoLocal;
     private JLabel mensajeLocal;
     private Timer relojLocal;
+    private AnimacionesLocales animaciones;
+    private Icon iconoReposoLocal;
     private int avatarLocal;
     private int direccionX;
     private int direccionY = 1;
@@ -160,6 +165,24 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
     /** Creates new form Juego */
    
     public Juego_Server(serverConns sCon, File mapaCagado) {
+        this(sCon);
+        this.mapaCagado = mapaCagado;
+        if (mapaCagado != null) {
+            cargaMapa(mapaCagado.toString());
+        }
+        if (tableroLocal != null && mMapa != null) {
+            iniciaPartidaLocal();
+        }
+    }
+
+    Juego_Server(MundoAleatorio mundo) {
+        this((serverConns) null);
+        preparaMapa(mundo.getMapa(), mundo.getPremios(), mundo.getConfiguracion());
+        iniciaPartidaLocal();
+    }
+
+    private Juego_Server(serverConns sCon) {
+        this.sCon = sCon;
         tableroLocal = sCon == null ? new JLayeredPane() : null;
         initComponents();
 
@@ -169,17 +192,6 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
         }
 
 
-        this.sCon = sCon;
-
-        this.mapaCagado = mapaCagado;
-        if (!(mapaCagado == null)){
-            cargaMapa(mapaCagado.toString());
-        }
-
-        if (tableroLocal != null && mMapa != null) {
-            iniciaPartidaLocal();
-        }
-
     }
 
     private Juego_Server() {
@@ -187,7 +199,8 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
     }
 
     private void iniciaPartidaLocal() {
-        setTitle("ExploraMundos - " + mapaCagado.getName());
+        String nombre = mapaCagado == null ? "Mundo aleatorio" : mapaCagado.getName();
+        setTitle("ExploraMundos - " + nombre);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
 
         Dimension dimensiones = new Dimension((xLargo + 1) * 45, (yLargo + 1) * 60);
@@ -215,13 +228,16 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
         setContentPane(contenido);
 
         avatarLocal = iniciaJugador();
+        animaciones = new AnimacionesLocales();
+        iconoReposoLocal = iconAvatarFrente;
         refrescaEstadoLocal();
         registraTecla(KeyEvent.VK_UP, "arriba", () -> caminaLocal(0, -1, iconAvatarAtras));
         registraTecla(KeyEvent.VK_DOWN, "abajo", () -> caminaLocal(0, 1, iconAvatarFrente));
         registraTecla(KeyEvent.VK_LEFT, "izquierda", () -> caminaLocal(-1, 0, iconAvatarIzquierda));
         registraTecla(KeyEvent.VK_RIGHT, "derecha", () -> caminaLocal(1, 0, iconAvatarDerecha));
-        registraTecla(KeyEvent.VK_SPACE, "salta", () -> mueveLocal(direccionX * 2, direccionY * 2));
+        registraTecla(KeyEvent.VK_SPACE, "salta", () -> mueveLocal(direccionX * 2, direccionY * 2, true));
         registraTecla(KeyEvent.VK_E, "escarba", () -> {
+            reposaLocal();
             bEscabar(avatarLocal);
             consumeMovidaLocal();
         });
@@ -238,6 +254,7 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
             @Override
             public void windowClosed(WindowEvent evento) {
                 relojLocal.stop();
+                animaciones.detiene();
             }
         });
         pack();
@@ -260,25 +277,37 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
     private void caminaLocal(int dx, int dy, Icon icono) {
         direccionX = dx;
         direccionY = dy;
-        avatars[avatarLocal].setIcon(icono);
-        mueveLocal(dx, dy);
+        iconoReposoLocal = icono;
+        mueveLocal(dx, dy, false);
     }
 
-    private void mueveLocal(int dx, int dy) {
+    private void reposaLocal() {
+        JLabel avatar = avatars[avatarLocal];
+        animaciones.cancela(avatar);
+        avatar.setLocation(posAvatarX[avatarLocal], posAvatarY[avatarLocal]);
+        avatar.setIcon(iconoReposoLocal);
+    }
+
+    private void mueveLocal(int dx, int dy, boolean salto) {
         int x = posAvatarX[avatarLocal] / 45 + dx;
         int y = posAvatarY[avatarLocal] / 60 + dy;
         if (x < 0 || x >= xLargo || y < 0 || y >= yLargo) {
+            reposaLocal();
             mensajeLocal.setText("Llegaste al borde del mapa.");
             return;
         }
         if (chequeaObjetoPos(x, y) == 3) {
+            reposaLocal();
             mensajeLocal.setText("Hay una piedra en el camino.");
         } else {
-            posAvatarX[avatarLocal] = x * 45;
-            posAvatarY[avatarLocal] = y * 60;
             JLabel avatar = avatars[avatarLocal];
             avatar.setLocation(posAvatarX[avatarLocal], posAvatarY[avatarLocal]);
-            tableroLocal.scrollRectToVisible(avatar.getBounds());
+            Point destino = new Point(x * 45, y * 60);
+            posAvatarX[avatarLocal] = destino.x;
+            posAvatarY[avatarLocal] = destino.y;
+            Icon[] cuadros = salto ? AnimacionesLocales.SALTO : AnimacionesLocales.caminata(dx, dy);
+            animaciones.reproduce(avatar, cuadros, salto ? 360 : 240, destino, iconoReposoLocal);
+            tableroLocal.scrollRectToVisible(new Rectangle(destino.x, destino.y, 45, 60));
             mensajeLocal.setText(" ");
         }
         consumeMovidaLocal();
@@ -484,6 +513,9 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
          if (tableroLocal == null) {
              seSalvo(nAvatar);
          } else {
+             JLabel avatar = avatars[nAvatar];
+             Icon[] giro = {iconAvatarAtras, iconAvatarDerecha, iconAvatarFrente, iconAvatarIzquierda};
+             animaciones.reproduce(avatar, giro, 240, avatar.getLocation(), iconoReposoLocal);
              mensajeLocal.setText("Aquí no hay nada para recoger.");
          }
          creaLabel(5, x, y); //icon escarbad
@@ -762,6 +794,9 @@ private void AnimBrincaIzquierda(int nAvatar) {
 
     private void chequeaRecords(int nAvatar) {
 
+        if (mapaCagado == null) {
+            return;
+        }
         String records[][] = capaDatos.cargaTops(mapaCagado.toString());
         if (records == null || records.length < 10) {
             return;
@@ -802,8 +837,6 @@ private void AnimBrincaIzquierda(int nAvatar) {
     private void finalizaJuego(int nAvatar) {
         if (tableroLocal != null) {
             relojLocal.stop();
-            tableroLocal.remove(avatars[nAvatar]);
-            tableroLocal.repaint();
             chequeaRecords(nAvatar);
             return;
         }
@@ -1126,7 +1159,7 @@ private void AnimBrincaIzquierda(int nAvatar) {
     public void agarraDiam(int labelDest, int nAvatar) {
         new capaDatos.tocaWav("diama.wav").start();
         if (tableroLocal != null) {
-            jlNuevo[labelDest].setVisible(true);
+            efectoLocal(labelDest, AnimacionesLocales.DIAMANTE, 650);
         } else {
             animaDiamante(labelDest, nAvatar);
         }
@@ -1166,6 +1199,7 @@ private void AnimBrincaIzquierda(int nAvatar) {
     public void explota(int labelDest, int nAvatar) {
         jlNuevo[labelDest].setVisible(true);
         if (tableroLocal != null) {
+            efectoLocal(labelDest, AnimacionesLocales.BOMBA, 650);
             new capaDatos.tocaWav("explota1.wav").start();
         } else {
             animaBomba(labelDest);
@@ -1193,6 +1227,15 @@ private void AnimBrincaIzquierda(int nAvatar) {
             finalizaJuego(nAvatar);
             iniChat(nAvatar, "El jugador " + nAvatar + " ha muerto el mongolo.", 5);
         }
+    }
+
+    private void efectoLocal(int labelDest, Icon[] cuadros, int duracion) {
+        JLabel celda = jlNuevo[labelDest];
+        celda.setVisible(true);
+        JLabel efecto = new JLabel();
+        efecto.setBounds(celda.getBounds());
+        tableroLocal.add(efecto, JLayeredPane.DRAG_LAYER);
+        animaciones.reproduce(efecto, cuadros, duracion, efecto.getLocation(), null);
     }
 
     private void animaBomba(int labelDest) {
@@ -1465,20 +1508,33 @@ private void AnimBrincaIzquierda(int nAvatar) {
 
     }
 
-    private void cargaMapa(String name){
-
-
-        boolean compat = capaDatos.chequeaCompatibilidad(name);
-        if (!compat){
+    private void cargaMapa(String name) {
+        if (!capaDatos.chequeaCompatibilidad(name)) {
             JOptionPane.showMessageDialog(rootPane, "El archivo no es compatible con ExploraMundos v.1.0");
             return;
         }
 
-        int matrizMapa[][] = capaDatos.cargaMapa(name, 1);
-        
-        xLargo = matrizMapa.length;
-        yLargo = matrizMapa[0].length;
+        int[][] mapa = capaDatos.cargaMapa(name, 1);
+        int[][] premios = capaDatos.cargaMapa(name, 2);
+        if (premios[0][0] == -1) {
+            JOptionPane.showMessageDialog(rootPane, "No se encuentra matriz de premios, asumiendo todos los premios de 1000");
+            premios = new int[mapa.length][mapa[0].length];
+            for (int[] columna : premios) {
+                Arrays.fill(columna, 1000);
+            }
+        }
 
+        int[][] settings = capaDatos.cargaMapa(name, 3);
+        if (settings[0][0] == -1) {
+            JOptionPane.showMessageDialog(rootPane, "No se encuentra configuración del mundo, asumiendo valores por defecto.");
+            settings = new int[][] {{5, 300, 50, 1, 40, 44, 1, 0}, new int[8]};
+        }
+        preparaMapa(mapa, premios, settings);
+    }
+
+    private void preparaMapa(int[][] mapa, int[][] premios, int[][] settings) {
+        xLargo = mapa.length;
+        yLargo = mapa[0].length;
         posLabels = new int[xLargo][yLargo];
         if (tableroLocal != null) {
             for (int[] columna : posLabels) {
@@ -1486,76 +1542,28 @@ private void AnimBrincaIzquierda(int nAvatar) {
             }
         }
         nuevoMapa(xLargo, yLargo);
-
         borraElementos();
+        mMapa = mapa;
+        mPremios = premios;
 
-        mMapa = matrizMapa;
+        vidasMapa = settings[0][0];
+        timeMapa = settings[0][1];
+        turnosMapa = settings[0][2];
+        setFondo(settings[0][3]);
+        vDelay = Math.max(1, settings[0][4]);
+        hDelay = Math.max(1, settings[0][5]);
+        mascara = settings[0][6];
+        xINIavatar = settings[0][7] * 45;
+        yINIavatar = settings[1][7] * 60;
 
-        //carga matriz premios
-        mPremios = capaDatos.cargaMapa(name, 2);
-
-        if (mPremios[0][0] == -1){
-            JOptionPane.showMessageDialog(rootPane, "No se encuentra matriz de premios, asumiendo todos los premios de 1000");
-            int mp[][] = new int[matrizMapa.length][matrizMapa[0].length];
-            for(int i = 0; i < matrizMapa.length; i++){
-                for (int i2 = 0; i2 < matrizMapa[0].length; i2++){
-                    mp[i][i2] = 1000;
-                }
-            }
-            mPremios = mp;
-        }
-
-
-        //carga settings
-        int settings[][] = capaDatos.cargaMapa(mapaCagado.toString(),3);
-
-        if (settings[0][0] == -1){
-            JOptionPane.showMessageDialog(rootPane, "No se encuentra configuración del mundo, asumiendo valores por defecto.");
-            vidasMapa = 5;
-            timeMapa = 300;
-            turnosMapa = 50;
-            setFondo(1);
-            vDelay = 40;
-            hDelay = 44;
-            mascara = 1;
-        }
-        else{
-            vidasMapa = settings[0][0];
-            //tVidas.setText(String.valueOf(vidas));
-            timeMapa = settings[0][1];
-            turnosMapa = settings[0][2];
-            setFondo(settings[0][3]);
-            vDelay = settings[0][4];
-            hDelay = settings[0][5];
-            mascara = settings[0][6];
-            xINIavatar = settings[0][7] * 45;
-            yINIavatar = settings[1][7] * 60;
-            if (vDelay == 0) vDelay = 1;
-            if (hDelay == 0) hDelay = 1;
-            tTurnos.setText(String.valueOf(turnos));
-
-        }
-
-        //posAvatarX[nAvatar] = xINIavatar;
-        //posAvatarY[nAvatar] = yINIavatar;
-        
         cargaElementos();
-        
-        //crear borde
-        for(int i = 0; i < yLargo; i++){
-            creaLabel(4, xLargo, i);
+        for (int y = 0; y < yLargo; y++) {
+            creaLabel(4, xLargo, y);
         }
-        for(int i = 0; i <= xLargo; i++){
-            creaLabel(4, i, yLargo);
+        for (int x = 0; x <= xLargo; x++) {
+            creaLabel(4, x, yLargo);
         }
-
-        //carga settings
-        
-
-        
-}
-
-
+    }
 
     private void setFondo(int i) {
 
