@@ -62,11 +62,11 @@ public class Editor extends javax.swing.JFrame{
 
 
 //diferentes fondos y iconos de bombas y piedras y diamantes
-    ImageIcon fondo1 = new ImageIcon(getClass().getResource("/imagenes/bloquegrande1.jpg"));
-    ImageIcon fondo2 = new ImageIcon(getClass().getResource("/imagenes/bloquegrande2.jpg"));
-    ImageIcon fondo3 = new ImageIcon(getClass().getResource("/imagenes/bloquegrande3.jpg"));
-    ImageIcon fondo4 = new ImageIcon(getClass().getResource("/imagenes/bloquegrande4.jpg"));
-    ImageIcon fondo5 = new ImageIcon(getClass().getResource("/imagenes/bloquegrande5.jpg"));
+    ImageIcon fondo1 = new ImageIcon(getClass().getResource("/Imagenes/bloquegrande1.jpg"));
+    ImageIcon fondo2 = new ImageIcon(getClass().getResource("/Imagenes/bloquegrande2.jpg"));
+    ImageIcon fondo3 = new ImageIcon(getClass().getResource("/Imagenes/bloquegrande3.jpg"));
+    ImageIcon fondo4 = new ImageIcon(getClass().getResource("/Imagenes/bloquegrande4.jpg"));
+    ImageIcon fondo5 = new ImageIcon(getClass().getResource("/Imagenes/bloquegrande5.jpg"));
 
     ImageIcon iconBomba = new ImageIcon(getClass().getResource("/Imagenes/bomba.png"));
     ImageIcon iconPlata = new ImageIcon(getClass().getResource("/Imagenes/diamante.png"));

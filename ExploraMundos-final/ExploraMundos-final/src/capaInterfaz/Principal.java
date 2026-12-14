@@ -37,6 +37,10 @@ final JFileChooser fc = new JFileChooser();
 
     public Principal() {
         initComponents();
+        File mundos = new File("Mundos");
+        if (mundos.isDirectory()) {
+            fc.setCurrentDirectory(mundos);
+        }
         administradorMundos = new MotorLogico.AdministradorExploraMundos_Puente();
         ventanaAgruegeJugador = new AgruegeJugador(this, true, this);
         TituloRecords1.setVisible(false);
@@ -325,9 +329,13 @@ private void mCrearMapaActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FI
 
 private void mJugarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_mJugarActionPerformed
 
-
-    Control j = new Control(mapaCagado);
-    j.setVisible(true);
+    Juego_Server juego = new Juego_Server(null, mapaCagado);
+    if (juego.mMapa != null) {
+        juego.setLocationRelativeTo(this);
+        juego.setVisible(true);
+    } else {
+        juego.dispose();
+    }
 
 }//GEN-LAST:event_mJugarActionPerformed
 
@@ -463,7 +471,7 @@ private void espere(int i) {
         java.awt.EventQueue.invokeLater(new Runnable() {
 
             public void run() {
-                new capaDatos.tocaWav("signosvitales-tourniquet.wav",1).start();
+                new capaDatos.tocaWav("SignosVitales-Tourniquet.wav",1).start();
                 new Principal().setVisible(true);
             }
         });
