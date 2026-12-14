@@ -16,8 +16,12 @@ import MotorLogico.MundoAleatorio;
 import MotorLogico.serverConns;
 import java.awt.BorderLayout;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.Graphics2D;
+import java.awt.GraphicsConfiguration;
+import java.awt.GraphicsDevice;
 import java.awt.GridLayout;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -35,6 +39,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.imageio.ImageIO;
 import javax.swing.AbstractAction;
+import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
 import javax.swing.JComponent;
@@ -88,9 +93,15 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
     public int numAvatars = 0;
 
     private final JLayeredPane tableroLocal;
+    private final GraphicsDevice pantallaCompleta;
+    private VistaTablero vistaEscalada;
     private JLabel estadoLocal;
     private JLabel mensajeLocal;
+    private JLabel avisoLocal;
     private Timer relojLocal;
+    private Timer reapareceLocal;
+    private Timer ocultaAvisoLocal;
+    private boolean reapareciendoLocal;
     private AnimacionesLocales animaciones;
     private Icon iconoReposoLocal;
     private int avatarLocal;
@@ -165,7 +176,7 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
     /** Creates new form Juego */
    
     public Juego_Server(serverConns sCon, File mapaCagado) {
-        this(sCon);
+        this((GraphicsConfiguration) null, sCon);
         this.mapaCagado = mapaCagado;
         if (mapaCagado != null) {
             cargaMapa(mapaCagado.toString());
@@ -175,14 +186,19 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
         }
     }
 
-    Juego_Server(MundoAleatorio mundo) {
-        this((serverConns) null);
+    Juego_Server(MundoAleatorio mundo, GraphicsConfiguration pantalla) {
+        this(pantalla, null);
         preparaMapa(mundo.getMapa(), mundo.getPremios(), mundo.getConfiguracion());
         iniciaPartidaLocal();
     }
 
-    private Juego_Server(serverConns sCon) {
+    private Juego_Server(GraphicsConfiguration pantalla, serverConns sCon) {
+        super(pantalla);
         this.sCon = sCon;
+        pantallaCompleta = pantalla == null ? null : pantalla.getDevice();
+        if (pantallaCompleta != null) {
+            setUndecorated(true);
+        }
         tableroLocal = sCon == null ? new JLayeredPane() : null;
         initComponents();
 
@@ -198,6 +214,23 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
         throw new UnsupportedOperationException("Not yet implemented");
     }
 
+    void abre(Component padre) {
+        setLocationRelativeTo(padre);
+        if (pantallaCompleta == null) {
+            setVisible(true);
+        } else {
+            pantallaCompleta.setFullScreenWindow(this);
+        }
+    }
+
+    @Override
+    public void dispose() {
+        if (pantallaCompleta != null && pantallaCompleta.getFullScreenWindow() == this) {
+            pantallaCompleta.setFullScreenWindow(null);
+        }
+        super.dispose();
+    }
+
     private void iniciaPartidaLocal() {
         String nombre = mapaCagado == null ? "Mundo aleatorio" : mapaCagado.getName();
         setTitle("ExploraMundos - " + nombre);
@@ -205,32 +238,46 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
 
         Dimension dimensiones = new Dimension((xLargo + 1) * 45, (yLargo + 1) * 60);
         tableroLocal.setPreferredSize(dimensiones);
-        jLabel1.setHorizontalAlignment(SwingConstants.LEFT);
-        jLabel1.setVerticalAlignment(SwingConstants.TOP);
-        jLabel1.setBounds(0, 0, dimensiones.width, dimensiones.height);
-        tableroLocal.add(jLabel1, JLayeredPane.DEFAULT_LAYER);
-
-        JScrollPane vista = new JScrollPane(tableroLocal);
-        vista.setPreferredSize(new Dimension(dimensiones.width + 4, Math.min(dimensiones.height + 4, 560)));
-        vista.setFocusable(false);
-        vista.getHorizontalScrollBar().setFocusable(false);
-        vista.getVerticalScrollBar().setFocusable(false);
+        JComponent vista;
+        if (pantallaCompleta == null) {
+            jLabel1.setHorizontalAlignment(SwingConstants.LEFT);
+            jLabel1.setVerticalAlignment(SwingConstants.TOP);
+            jLabel1.setBounds(0, 0, dimensiones.width, dimensiones.height);
+            tableroLocal.add(jLabel1, JLayeredPane.DEFAULT_LAYER);
+            JScrollPane scroll = new JScrollPane(tableroLocal);
+            scroll.setPreferredSize(new Dimension(dimensiones.width + 4, Math.min(dimensiones.height + 4, 560)));
+            scroll.setFocusable(false);
+            scroll.getHorizontalScrollBar().setFocusable(false);
+            scroll.getVerticalScrollBar().setFocusable(false);
+            vista = scroll;
+        } else {
+            vistaEscalada = new VistaTablero(tableroLocal, (ImageIcon) jLabel1.getIcon());
+            vista = vistaEscalada;
+        }
 
         estadoLocal = new JLabel();
         mensajeLocal = new JLabel(" ");
         JPanel pie = new JPanel(new GridLayout(0, 1));
+        pie.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+        estadoLocal.setFont(estadoLocal.getFont().deriveFont(Font.BOLD, 16f));
+        mensajeLocal.setFont(mensajeLocal.getFont().deriveFont(15f));
         pie.add(estadoLocal);
         pie.add(mensajeLocal);
-        pie.add(new JLabel("Flechas para moverse   ·   Espacio para saltar   ·   E para escarbar"));
+        pie.add(new JLabel("Flechas para moverse   ·   Espacio para saltar   ·   E para escarbar   ·   Esc para salir"));
         JPanel contenido = new JPanel(new BorderLayout());
-        contenido.add(vista, BorderLayout.CENTER);
+        contenido.add(conAviso(vista), BorderLayout.CENTER);
         contenido.add(pie, BorderLayout.SOUTH);
         setContentPane(contenido);
 
         avatarLocal = iniciaJugador();
-        animaciones = new AnimacionesLocales();
+        animaciones = new AnimacionesLocales(this::repintaVistaLocal);
         iconoReposoLocal = iconAvatarFrente;
+        reapareceLocal = new Timer(1100, evento -> reapareceDespuesDeBomba());
+        reapareceLocal.setRepeats(false);
+        ocultaAvisoLocal = new Timer(2000, evento -> avisoLocal.setVisible(false));
+        ocultaAvisoLocal.setRepeats(false);
         refrescaEstadoLocal();
+        vinculaTecla(KeyEvent.VK_ESCAPE, "salir", this::dispose);
         registraTecla(KeyEvent.VK_UP, "arriba", () -> caminaLocal(0, -1, iconAvatarAtras));
         registraTecla(KeyEvent.VK_DOWN, "abajo", () -> caminaLocal(0, 1, iconAvatarFrente));
         registraTecla(KeyEvent.VK_LEFT, "izquierda", () -> caminaLocal(-1, 0, iconAvatarIzquierda));
@@ -254,6 +301,8 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
             @Override
             public void windowClosed(WindowEvent evento) {
                 relojLocal.stop();
+                reapareceLocal.stop();
+                ocultaAvisoLocal.stop();
                 animaciones.detiene();
             }
         });
@@ -261,15 +310,64 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
         relojLocal.start();
     }
 
+    private JComponent conAviso(JComponent vista) {
+        avisoLocal = new JLabel("", SwingConstants.CENTER);
+        avisoLocal.setFont(avisoLocal.getFont().deriveFont(Font.BOLD, 19f));
+        avisoLocal.setForeground(Color.WHITE);
+        avisoLocal.setBackground(new Color(112, 26, 24));
+        avisoLocal.setOpaque(true);
+        avisoLocal.setBorder(BorderFactory.createEmptyBorder(12, 20, 12, 20));
+        avisoLocal.setVisible(false);
+
+        JLayeredPane area = new JLayeredPane() {
+            @Override
+            public Dimension getPreferredSize() {
+                return vista.getPreferredSize();
+            }
+
+            @Override
+            public void doLayout() {
+                vista.setBounds(0, 0, getWidth(), getHeight());
+                Dimension medida = avisoLocal.getPreferredSize();
+                int ancho = Math.min(medida.width, getWidth());
+                avisoLocal.setBounds((getWidth() - ancho) / 2,
+                        Math.max(0, getHeight() / 5 - medida.height / 2), ancho, medida.height);
+            }
+        };
+        area.add(vista, JLayeredPane.DEFAULT_LAYER);
+        area.add(avisoLocal, JLayeredPane.POPUP_LAYER);
+        return area;
+    }
+
+    private void muestraAvisoBomba(String detalle) {
+        ocultaAvisoLocal.stop();
+        avisoLocal.setText("<html><center>¡Bomba!<br>" + detalle + "</center></html>");
+        avisoLocal.getParent().doLayout();
+        avisoLocal.setVisible(true);
+    }
+
+    private void repintaVistaLocal() {
+        if (vistaEscalada != null) {
+            vistaEscalada.repaint();
+        }
+    }
+
     private void registraTecla(int tecla, String nombre, Runnable accion) {
+        vinculaTecla(tecla, nombre, () -> {
+            if (relojLocal.isRunning() && !reapareciendoLocal) {
+                accion.run();
+                repintaVistaLocal();
+            }
+        });
+    }
+
+    private void vinculaTecla(int tecla, String nombre, Runnable accion) {
         getRootPane().getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW)
                 .put(KeyStroke.getKeyStroke(tecla, 0), nombre);
         getRootPane().getActionMap().put(nombre, new AbstractAction() {
             @Override
             public void actionPerformed(ActionEvent evento) {
-                if (relojLocal.isRunning()) {
-                    accion.run();
-                }
+                accion.run();
             }
         });
     }
@@ -327,6 +425,11 @@ public class Juego_Server extends javax.swing.JFrame implements Serializable {
     }
 
     private void finalizaPartidaLocal(String mensaje) {
+        if (reapareciendoLocal) {
+            reapareciendoLocal = false;
+            reapareceLocal.stop();
+            muestraAvisoBomba("Perdiste una vida.<br>" + mensaje);
+        }
         mensajeLocal.setText(mensaje);
         finalizaJuego(avatarLocal);
     }
@@ -1199,11 +1302,24 @@ private void AnimBrincaIzquierda(int nAvatar) {
     public void explota(int labelDest, int nAvatar) {
         jlNuevo[labelDest].setVisible(true);
         if (tableroLocal != null) {
+            jlNuevo[labelDest].setIcon(escarbado1);
             efectoLocal(labelDest, AnimacionesLocales.BOMBA, 650);
             new capaDatos.tocaWav("explota1.wav").start();
-        } else {
-            animaBomba(labelDest);
+            vidas[nAvatar]--;
+            if (vidas[nAvatar] <= 0) {
+                avatars[nAvatar].setVisible(false);
+                finalizaPartidaLocal("Perdiste tu última vida. Fin de la partida.");
+                muestraAvisoBomba("Perdiste tu última vida.<br>Fin de la partida.");
+            } else {
+                reapareciendoLocal = true;
+                mensajeLocal.setText("¡Bomba! Perdiste una vida. Volverás al punto de partida.");
+                muestraAvisoBomba("Perdiste una vida.<br>Volverás al punto de partida.");
+                reapareceLocal.restart();
+            }
+            return;
         }
+
+        animaBomba(labelDest);
         jlNuevo[labelDest].setIcon(escarbado1);
 
         posAvatarX[nAvatar] = xINIavatar;
@@ -1211,22 +1327,30 @@ private void AnimBrincaIzquierda(int nAvatar) {
         avatars[nAvatar].setLocation(xINIavatar, yINIavatar);
         vidas[nAvatar]--;
 
-        if (tableroLocal != null) {
-            tableroLocal.scrollRectToVisible(avatars[nAvatar].getBounds());
-            if (vidas[nAvatar] <= 0) {
-                finalizaPartidaLocal("Se acabaron las vidas.");
-            } else {
-                mensajeLocal.setText("Había una bomba. Volviste al punto de partida.");
-            }
-            return;
-        }
-
         iniChat(nAvatar, "Ay! Caramba!! Eso dolió", 5);
         if (vidas[nAvatar] < 0) {
             enviaMensajeAtodos("v" + nAvatar);
             finalizaJuego(nAvatar);
             iniChat(nAvatar, "El jugador " + nAvatar + " ha muerto el mongolo.", 5);
         }
+    }
+
+    private void reapareceDespuesDeBomba() {
+        if (!reapareciendoLocal) {
+            return;
+        }
+        reapareciendoLocal = false;
+        posAvatarX[avatarLocal] = xINIavatar;
+        posAvatarY[avatarLocal] = yINIavatar;
+        reposaLocal();
+        tableroLocal.scrollRectToVisible(avatars[avatarLocal].getBounds());
+        String vidasRestantes = vidas[avatarLocal] == 1
+                ? "Te queda una vida."
+                : "Te quedan " + vidas[avatarLocal] + " vidas.";
+        mensajeLocal.setText("Volviste al inicio por la bomba. " + vidasRestantes);
+        muestraAvisoBomba("Reapareciste en el punto de partida.<br>" + vidasRestantes);
+        ocultaAvisoLocal.restart();
+        repintaVistaLocal();
     }
 
     private void efectoLocal(int labelDest, Icon[] cuadros, int duracion) {
@@ -1543,6 +1667,9 @@ private void AnimBrincaIzquierda(int nAvatar) {
         }
         nuevoMapa(xLargo, yLargo);
         borraElementos();
+        if (tableroLocal != null) {
+            jlNuevo = new JLabel[(xLargo + 1) * (yLargo + 1)];
+        }
         mMapa = mapa;
         mPremios = premios;
 

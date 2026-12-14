@@ -4,7 +4,7 @@ Juego de exploración en Java Swing. Cada pulsación se aplica directamente al t
 
 ## Jugar
 
-Abre **Archivo → Jugar mundo aleatorio** para generar una partida de 9 × 7 con piedras, bombas y diamantes. Puedes alcanzar todos los diamantes caminando.
+Abre **Archivo → Jugar mundo aleatorio** para iniciar a pantalla completa. El ancho del tablero se adapta al monitor y puedes alcanzar todos los diamantes caminando.
 
 Para jugar un nivel clásico, abre **Archivo → Administrador de Datos → Cargar mapa**, elige un mundo dentro de `Mundos` (por ejemplo, `5x5`), y después selecciona **Archivo → Jugar**.
 
@@ -13,6 +13,9 @@ Para jugar un nivel clásico, abre **Archivo → Administrador de Datos → Carg
 | Flechas | Caminar una casilla |
 | Espacio | Saltar dos casillas en la dirección actual |
 | E | Escarbar en la casilla actual |
+| Esc | Volver al menú principal |
+
+Si escarbas una bomba, verás la explosión y perderás una vida. Tras el aviso reapareces en el punto de partida. Perder la última vida termina la partida.
 
 ## Ejecutar desde el código fuente
 

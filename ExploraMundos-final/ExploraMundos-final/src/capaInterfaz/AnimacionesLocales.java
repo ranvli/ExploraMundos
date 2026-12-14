@@ -29,6 +29,11 @@ final class AnimacionesLocales {
 
     private final Map<JLabel, Animacion> activas = new HashMap<>();
     private final Timer reloj = new Timer(16, evento -> actualiza());
+    private final Runnable repinta;
+
+    AnimacionesLocales(Runnable repinta) {
+        this.repinta = repinta;
+    }
 
     static Icon[] caminata(int dx, int dy) {
         if (dy < 0) return ARRIBA;
@@ -43,6 +48,7 @@ final class AnimacionesLocales {
         Animacion animacion = new Animacion(pieza, cuadros, milisegundos, destino, reposo, ahora, inicioCiclo);
         activas.put(pieza, animacion);
         animacion.pinta(ahora);
+        repinta.run();
         reloj.start();
     }
 
@@ -61,6 +67,7 @@ final class AnimacionesLocales {
     private void actualiza() {
         long ahora = System.nanoTime();
         activas.values().removeIf(animacion -> animacion.pinta(ahora));
+        repinta.run();
         if (activas.isEmpty()) {
             reloj.stop();
         }

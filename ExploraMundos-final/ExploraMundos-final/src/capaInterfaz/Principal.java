@@ -11,6 +11,8 @@
 package capaInterfaz;
 
 import MotorLogico.MundoAleatorio;
+import java.awt.GraphicsConfiguration;
+import java.awt.Rectangle;
 import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.ThreadLocalRandom;
@@ -42,8 +44,10 @@ final JFileChooser fc = new JFileChooser();
         initComponents();
         JMenuItem mundoAleatorio = new JMenuItem("Jugar mundo aleatorio");
         mundoAleatorio.addActionListener(evento -> {
-            MundoAleatorio mundo = new MundoAleatorio(ThreadLocalRandom.current());
-            abrePartida(new Juego_Server(mundo));
+            GraphicsConfiguration pantalla = getGraphicsConfiguration();
+            Rectangle area = pantalla.getBounds();
+            MundoAleatorio mundo = new MundoAleatorio(ThreadLocalRandom.current(), area.width, area.height);
+            abrePartida(new Juego_Server(mundo, pantalla));
         });
         mVerManual.insert(mundoAleatorio, 1);
         File mundos = new File("Mundos");
@@ -342,8 +346,7 @@ private void mJugarActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:
 
 private void abrePartida(Juego_Server juego) {
     if (juego.mMapa != null) {
-        juego.setLocationRelativeTo(this);
-        juego.setVisible(true);
+        juego.abre(this);
     } else {
         juego.dispose();
     }
